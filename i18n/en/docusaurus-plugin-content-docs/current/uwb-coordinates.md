@@ -2,122 +2,136 @@
 title: UWB observations and coordinate configuration
 ---
 
-UWB range, azimuth, and elevation describe a target relative to a measuring device. OpenEmber defines a public observation contract; the product adapts vendor angles and mounting extrinsics. Current support includes message definitions, YAML validation, and offline coordinate conversion. Real acquisition, a Link publisher, a Web UWB page, and following control are not implemented yet.
+OpenEmber provides a generic `IUwb`, a read-only ONE1000 V3 UART driver, an HI endpoint and Link observations. The robot carries the anchor; the person carries the UT200-TD tag. Web supports read-only UWB observations and relative positions. Following control, BLE negotiation, device settings and upgrades are not implemented. Vendor examples, pseudo-terminals and physical ONE1000 UART output have been checked; physical axis calibration and sustained operation remain to be validated.
 
-## Roles and frames
-
-In `openember-quadruped`, the robot carries the **anchor** and the person being followed carries the **tag**. Measurements locate the tag relative to the anchor origin; the angles describe the line of sight, not the tag's attitude.
-
-Public conventions follow the right-handed axes and SI units of [ROS REP-103](https://github.com/ros-infrastructure/rep/blob/master/rep-0103.rst):
-
-| Quantity | Convention |
-| --- | --- |
-| X / Y / Z | Forward / left / up |
-| Range | Metres |
-| `azimuth_rad` | Zero along +X, positive towards +Y, normalized to `[-π, π)` |
-| `elevation_rad` | Zero in the XY plane, positive towards +Z, within `[-π/2, π/2]` |
-
-Elevation is a spherical-coordinate angle, not Euler pitch about Y. These are public conventions, not an assumption that all vendors use the same native axes.
-
-For range `r`, azimuth `a`, and elevation `e`:
+## Architecture
 
 ```text
-x = r * cos(e) * cos(a)
-y = r * cos(e) * sin(a)
-z = r * sin(e)
+ONE1000 UART → model/protocol driver → IUwb → HI owner → Link UwbObservation
 ```
 
-## Public message
+The sensor interface has no Link/Protobuf dependency. HI owns the serial port; consumers subscribe through Link. Select driver, protocol and model explicitly. New drivers implement `IUwb` and register a factory, or products inject an implementation into `MakeUwbEndpoint`.
 
-`openember.msgs.sensor.v1.UwbObservation` is defined in `openember-msgs/proto/openember/msgs/sensor/v1/uwb.proto`. SensorType appends `SENSOR_TYPE_UWB=6` without changing existing values.
+Configuration and firmware updates belong to separate optional capabilities executed by the same owner. Both capabilities are currently false; this version does not promise a vendor settings or upgrade API. Restarted acquisition needs a new clock domain.
 
-| Number | Field | Type | Meaning |
-| --- | --- | --- | --- |
-| 1 | `metadata` | `ObservationMetadata` | Device, stream, frame, sequence, acquisition/receive times |
-| 2 | `anchor_id` | string | Anchor identifier |
-| 3 | `tag_id` | string | Tag identifier |
-| 4 | `range_m` | double | Finite, nonnegative range |
-| 5 | `azimuth_rad` | double | Normalized azimuth |
-| 6 | `elevation_rad` | double | Normalized elevation |
-| 7–9 | `range_valid` / `azimuth_valid` / `elevation_valid` | bool | Independent channel validity |
-| 10 | `configuration_revision` | string | Revision of angle-convention and mounting configuration |
+## Frames and messages
 
-metadata.sensor_id identifies the local device, stream_id stably distinguishes tags, and frame_id identifies the normalized anchor measurement frame. Role identifiers may belong to different address spaces; identical values do not automatically indicate an error.
+Use right-handed ROS axes: X forward, Y left, Z up; metres and radians. Azimuth is zero along +X, positive towards +Y, in `[-π,π)`. Elevation is zero in the XY plane and positive up, in `[-π/2,π/2]`; it is not Euler pitch or tag attitude.
 
-All valid flags default to false. Range-only observations are allowed, but missing angles must not become zero-valued inputs to a 3D position. A complete position requires all three channels to be valid with legal values.
+```text
+p_sensor = [r*cos(e)*cos(a), r*cos(e)*sin(a), r*sin(e)]
+p_body = R_sensor_to_body * p_sensor + t_sensor_in_body
+```
 
-### Time and native data
+HI applies configured angle signs/offsets once. Published metadata.frame_id remains at the anchor measurement origin. Mounting is validated and revision-stamped but is applied separately by the consumer; renaming the frame without transforming coordinates is invalid.
 
-- sample_time_monotonic_ns and sample_clock_domain identify original acquisition time and its clock domain. Optional acquisition UTC uses sample_time_unix_ns; zero means unknown.
-- receive_time_monotonic_ns and clock_domain identify original host receive time and the producer session. Republishing or replay must not refresh that time.
-- header.timestamp_unix_ns retains publication/log-correlation semantics, not acquisition time. Header and observation sequence values must agree.
-- Track sequence progress per producer session and stream. Do not subtract monotonic clocks from different hosts; use consumer-local timeout detection.
+`openember.msgs.sensor.v1.UwbObservation`:
 
-A vendor JSON elapsed_ms is not acquisition time or latency until its origin and clock are defined. device_sequence and batch_sequence retain separate meanings and must not be mixed into the public sequence counter. Vendor status bits, protocol versions, and position_source belong in driver diagnostics; unknown status bits do not prove validity.
+| Fields | Meaning |
+| --- | --- |
+| metadata | Sensor/frame/stream identity, sequence, acquisition/receive times and clock domains |
+| anchor_id, tag_id | Role-scoped IDs; identical numeric values or zero are legitimate; unknown anchor is empty |
+| range_m, azimuth_rad, elevation_rad | Canonical spherical channels |
+| range_valid, azimuth_valid, elevation_valid | Independent validity; all default false |
+| position_m | Optional position at the same anchor origin and frame |
+| position_xy_valid, position_z_valid | Independent XY/Z availability; missing Z does not imply height=0 |
+| position_source | UNSPECIFIED / SPHERICAL / DEVICE_CARTESIAN |
+| configuration_revision | Angle and mounting configuration revision |
 
-Nanopb bounds anchor_id, tag_id, and configuration_revision to max_size=64, including the trailing NUL. Existing metadata limits apply. C++ Protobuf does not automatically enforce string or numeric constraints.
+Fields 1–10 are unchanged; position fields are additive 11–14. Older readers may ignore extensions; older observations do not gain position validity. Nanopb anchor/tag/revision strings allow 63 bytes plus NUL; metadata retains its existing bounds. C++ consumers must validate lengths and numbers.
 
-## Product YAML
+Preserve native XY rather than recomputing it from range/azimuth. Partial spherical data cannot produce a full 3D point. XY without Z cannot generally undergo arbitrary 3D mounting rotation into a body point. Fresh transport does not prove a valid measurement.
 
-The P05, P05W, P30, and P30W profiles provide `openember-quadruped/robots/<model>/uwb.yaml`. It is separate from device.yaml because the current HI has no UWB endpoint; a future owner must load it explicitly.
+Receive time records entry into the host and must not be refreshed by cached replay. Unknown acquisition time stays zero/empty; publishing UTC is separate. Track progress by session and stream. Monotonic clocks on different hosts cannot be subtracted directly; consumers still need local arrival timeouts.
+
+## ONE1000 / UT200-TD
+
+Configure ONE1000 as the local model; UT200-TD is the remote tag. UART defaults to 115200 8N1 without flow control. The device must already be bound and ranging through its supported self-start configuration or external BLE negotiation. The driver sends no ranging, binding, configuration or upgrade commands. Host UART settings are restored on stop.
+
+V3 uses 55 AA, LE16 TLV length and BE16 CRC16-XMODEM over TLV content. Buffers and queues are bounded. CRC, TLV boundaries and finite values are checked; reads are cancellable and disconnects are reported without automatic reconnect.
+
+- C5: range/azimuth plus optional pitch. The documented horizontal projection is `distance*sin(pitch)`, so the driver converts `elevation=90°−pitch`. Missing/invalid pitch never becomes zero elevation. C5 index is not assumed to be an anchor ID.
+- C8: preserve native XY; no elevation/Z is fabricated. Documented states 0 and −1 are usable; −2, −3 and unknown states are invalid. The example's undocumented state=1 remains invalid and is included in the driver warning.
+- 59: running-state notification only, never a target measurement.
+- Device send-time milliseconds and C5 index filter duplicates/regression, not acquisition timing. Envelope sequence is not freshness proof. Counter wrap is supported; a device reset/regression requires an explicit owner restart.
+
+## Product configuration
+
+Four product profiles provide `robots/<model>/uwb.yaml`, disabled by default and not automatically added to real launch. HI and the offline calibration helper share this standard devices schema. The helper also accepts legacy `uwb:` files.
 
 ```yaml
+# Optional read-only UWB HI owner. Enable only after serial path and axes are verified.
 schema_version: 1
-robot_id: P05W_C0_HW1D0
-uwb:
-  enabled: false
-  sensor_id: uwb0
-  frame_id: uwb_link
-  angles:
-    unit: degrees
-    azimuth_sign: 1
-    azimuth_offset_deg: 0
-    elevation_sign: 1
-    elevation_offset_deg: 0
-  mounting:
-    body_frame_id: base_link
-    translation_sensor_in_body_m: [0, 0, 0]
-    rotation_sensor_to_body_wxyz: [1, 0, 0, 0]
-    revision: p05w_c0_hw1d0-uwb-template-v1
+robot_id: P05_C0_HW1D0
+devices:
+  uwb0:
+    type: uwb
+    driver: one1000
+    protocol: one1000-v3
+    model: ONE1000
+    enabled: false
+    mode: readonly
+    frame_id: uwb_link
+    topic: /sensors/uwb/uwb0/observation
+    # Mock generation rate; real event-driven samples keep the device rate.
+    publish_rate_hz: 20
+    connection:
+      device: /dev/uwb_anchor
+      baud_rate: 115200
+      rx_poll_wait_ms: 5
+    angles:
+      unit: degrees
+      # normalized = sign * input_in_radians + offset_deg * pi / 180
+      azimuth_sign: 1
+      azimuth_offset_deg: 0
+      elevation_sign: 1
+      elevation_offset_deg: 0
+    mounting:
+      body_frame_id: base_link
+      translation_sensor_in_body_m: [0, 0, 0]
+      rotation_sensor_to_body_wxyz: [1, 0, 0, 0]
+      revision: p05_c0_hw1d0-uwb-template-v1
 ```
 
-### Step 1: Adapt vendor angles
+The driver normalizes wire units and pitch semantics before HI applies `sign*canonical_angle_rad+offset_deg*π/180`. ONE1000 therefore uses elevation_sign=1 and offset=0 by default. Its angles.unit must be degrees; it describes wire input, not an extra conversion of an SI sample.
 
-```text
-angle_rad = sign * input * unit_scale + offset_deg * π / 180
+Mounting uses a unit w/x/y/z quaternion for active sensor-to-body rotation, and the sensor origin in body coordinates in metres. Avoid correcting the same installation angle in both angle offset and mounting. Do not feed an HI-normalized sample through the offline raw-angle conversion again.
+
+## Build and run
+
+Enable product `PRODUCT_BUILD_REAL_UWB` in menuconfig, regenerate configuration and build. It selects the driver and endpoint with sensor, LPIO, Link, messages, YAML and HI dependencies. Use openember-msgs with UWB contract capability 2.
+
+After verifying ranging, the actual serial path and forward/left/up signs, update revision and enable the YAML device. Explicitly run from the product root:
+
+```bash
+"$OPENEMBER_REAL_BIN_DIR/openember_hardware_interface" --config robots/P05_C0_HW1D0/uwb.yaml
 ```
 
-The unit is degrees or radians. Signs must be +1 or -1 and apply before offsets. Offsets always use degrees; public output always uses radians. Omitting angles defaults to degree input, positive left/up, and zero offsets.
+Default topic: `/sensors/uwb/uwb0/observation`. Real samples follow device event rate; publish_rate_hz controls mock generation only. One serial owner at a time. No motion commands are produced.
 
-| Native convention | Configuration |
-| --- | --- |
-| Azimuth positive right | `azimuth_sign: -1` |
-| Different azimuth zero | Set `azimuth_offset_deg` |
-| Elevation positive down | `elevation_sign: -1` |
-| Polar angle from zenith | `elevation_sign: -1`, `elevation_offset_deg: 90` |
+## Validation and references
 
-### Step 2: Apply mounting extrinsics
+Tests cover vendor C5/C8/59 fixtures, CRC/TLV/fragment/noise recovery, invalid pitch/state, exclusive UART ownership/settings restoration/cancellation/disconnect, time progress/wrap, UART→HI→Link, legacy field compatibility, Nanopb XY roundtrip and four product coordinate profiles. Physical axes, binding, firmware differences and sustained operation still need device validation.
 
-```text
-p_body = R(rotation_sensor_to_body_wxyz) * p_sensor
-         + translation_sensor_in_body_m
+Implementation uses the supplied ONE1000 serial protocol V3.3 (261020), polar-to-XY guide V0.1 (20260114), and cross-checks GeekUWB's one1000-v3 parser and fixtures. Vendor files and GeekUWB sources were neither copied nor modified.
+
+## Read-only Web preview
+
+The Sensors → UWB tab displays range, azimuth/elevation, optional XYZ, target records and an XY diagram. Web receives Link observations and never opens the UART. Each target has independent sequence/session tracking; replay and retired sessions do not refresh expiry. After one second without an update, points disappear and values become “—”. Both themes use the shared palette.
+
+`products/P05W_C0_HW1D0/uwb-preview.launch.yaml` launches only UWB HI, host monitoring and Web. Prepare an enabled device configuration with the actual UART first, then run from the product root:
+
+```bash
+source scripts/rk3588-env.sh P05W_C0_HW1D0
+export OPENEMBER_REAL_BIN_DIR="$PWD/build/aarch64/P05W_C0_HW1D0/bin"
+export OPENEMBER_UWB_CONFIG=/tmp/openember-uwb-preview/device.yaml
+"$OPENEMBER_REAL_BIN_DIR/launch_manager" --launch products/P05W_C0_HW1D0/uwb-preview.launch.yaml --pid-file /tmp/openember-uwb-preview.pid
 ```
 
-The quaternion uses w/x/y/z order and actively rotates sensor coordinates into body coordinates. Translation is the sensor origin expressed in the body frame, in metres. A sensor rotated 90° left about +Z relative to the body uses `[0.7071067811865476, 0, 0, 0.7071067811865476]`.
+Visit `http://<device-IP>:18090/#uwb` and log in with the device account. The example /tmp file is not persistent deployment configuration and must be prepared first. Stop the preview before starting the normal runtime:
 
-Vendor conventions belong in angles; physical installation belongs in mounting. Do not correct the same physical rotation with both an azimuth offset and mounting rotation. Front/back module diagrams show the same physical directions from opposite sides, not a reason to change signs based on viewing side.
+```bash
+"$OPENEMBER_REAL_BIN_DIR/launch_manager" stop --pid-file /tmp/openember-uwb-preview.pid
+```
 
-**The anchor origin is not the body origin.** Translation can change body-relative range and direction. Changing frame_id to base_link without transforming the data is incorrect. Public UwbObservation retains the normalized anchor observation; following consumers use the transformed body position.
-
-## Implementation and verification
-
-packages/quadruped_uwb provides strict YAML loading, robot identity checks, angle normalization, spherical-coordinate conversion, and mounting transforms. It rejects unknown fields, duplicate keys, nonfinite parameters, incorrect array lengths, nonunit quaternions, and identical sensor/body frame identifiers. ProjectMeasurement returns normalized observations, sensor positions, and body positions with validity flags.
-
-enabled=false is the default for future acquisition. Offline calculations still work; setting it to true currently starts no device. The YAML is not part of real-hardware launch. Serial/JSON parsing, Link UWB publishing, a Web UWB tab, and following control remain future work.
-
-Local verification on 2026-11-30:
-
-- C++ / Nanopb protocol regression: 7/7 passed, including partial validity and wire round trips.
-- Product quadruped_uwb_coordinates: 1/1 passed, covering four profiles, cardinal directions, angle wrapping, units/signs/offsets, rotation/translation, missing channels, and invalid data.
-
-These checks do not qualify a real UWB driver or following behavior. Authoritative sources remain openember-msgs uwb.proto and docs/uwb-observation-contract.md, plus openember-quadruped/docs/uwb-coordinates.md for product implementation details.
+Web defaults to `/sensors/uwb/uwb0/observation`; override with `--uwb-topic`. HI accepts `--connect` and sends a launch_manager readiness notification. This preview does not start CAN, PMU, gamepad or motor control nodes.

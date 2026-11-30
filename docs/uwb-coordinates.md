@@ -2,126 +2,141 @@
 title: UWB 观测与坐标配置
 ---
 
-UWB 的距离、方位角和仰角描述目标相对测量设备的位置。OpenEmber 使用通用观测消息，产品工程负责厂商角度适配和模块安装外参。当前实现包含消息定义、YAML 校验和离线坐标转换，尚未接入真实 UWB 采集、Link 发布节点、Web UWB 页面或跟随控制。
+UWB 描述目标相对 anchor 的距离、方向和可选位置。机器人安装 anchor、用户携带 tag。OpenEmber 已实现通用 `IUwb`、ONE1000 V3 只读串口驱动、HI endpoint 和 Link 发布；Web 已支持只读 UWB 观测与相对位置显示；暂未实现跟随、BLE 绑定、设备设置或升级。已验证文档样例、伪串口及 ONE1000 实物串口数据，安装方向与长期稳定性仍需验收。
 
-## 测量双方与坐标系
-
-`openember-quadruped` 的使用方式是机器人安装 **anchor**，被跟随对象携带 **tag**。观测表示 tag 相对 anchor 测量原点的距离与视线方向，不表示 tag 自身的姿态。
-
-公共坐标采用 [ROS REP-103](https://github.com/ros-infrastructure/rep/blob/master/rep-0103.rst) 的右手坐标与 SI 单位：
-
-| 项目 | 约定 |
-| --- | --- |
-| X / Y / Z | 向前 / 向左 / 向上 |
-| 距离 | 米 |
-| 方位角 `azimuth_rad` | 0 沿 +X，正向转向 +Y，归一到 `[-π, π)` |
-| 仰角 `elevation_rad` | 0 位于 XY 平面，正值朝 +Z，范围 `[-π/2, π/2]` |
-
-这里的仰角是球坐标的 elevation，不是绕 Y 轴的欧拉 pitch。上述约定也不意味着所有 UWB 厂商都采用相同的方向定义。
-
-以 `r`、`a`、`e` 分别表示距离、方位角、仰角，标准化后的 anchor 坐标为：
+## 架构与扩展
 
 ```text
-x = r * cos(e) * cos(a)
-y = r * cos(e) * sin(a)
-z = r * sin(e)
+ONE1000 UART → ONE1000 V3 driver → IUwb → HI owner → Link UwbObservation
 ```
 
-## 公共消息
+`IUwb` 不依赖 Link/Protobuf；HI 独占设备，Web 和运动消费者订阅消息。明确配置 driver、protocol 和 model，不按 USB 芯片猜协议。未来更换型号时实现 `IUwb` 并注册驱动，或向 `MakeUwbEndpoint` 注入产品驱动，无需改通用发布逻辑。
 
-包名为 `openember.msgs.sensor.v1`，定义位于 `openember-msgs/proto/openember/msgs/sensor/v1/uwb.proto`。`SensorType` 追加 `SENSOR_TYPE_UWB=6`，既有枚举编号不变。
+设置和升级应通过同一 owner 的独立可选能力执行，不能另外打开串口。当前这两项能力均关闭，未预先定义未经验证的厂商设置或升级 API。升级/重连后的新会话应重新建立时钟域。
 
-| 字段号 | 字段 | 类型 | 含义 |
-| --- | --- | --- | --- |
-| 1 | `metadata` | `ObservationMetadata` | 设备、流、坐标系、序号及采样/接收时间 |
-| 2 | `anchor_id` | string | anchor 标识 |
-| 3 | `tag_id` | string | tag 标识 |
-| 4 | `range_m` | double | 非负、有限的距离 |
-| 5 | `azimuth_rad` | double | 标准化方位角 |
-| 6 | `elevation_rad` | double | 标准化仰角 |
-| 7–9 | `range_valid` / `azimuth_valid` / `elevation_valid` | bool | 各测量通道的独立有效性 |
-| 10 | `configuration_revision` | string | 厂商坐标转换与安装配置的版本 |
+## 公共坐标
 
-消息名为 `UwbObservation`。`metadata.sensor_id` 标识本机设备，`stream_id` 稳定区分各 tag，`frame_id` 标识标准化后的 anchor 测量坐标系。双方标识可以属于不同地址空间，数值相同不自动表示异常。
+公共约定为 ROS 的右手坐标：X 向前、Y 向左、Z 向上，距离米、角度弧度。方位角 0 沿 +X、正向左，范围 `[-π,π)`；仰角 0 位于 XY 平面、正向上，范围 `[-π/2,π/2]`。仰角不是欧拉 pitch，也不是 tag 姿态。
 
-三个 valid 默认均为 false。只有距离有效时仍可发布观测，但不能给缺失角度补 0 来计算三维位置；只有三个通道均有效且数值合法，才产生完整三维位置。
+```text
+p_sensor = [r*cos(e)*cos(a), r*cos(e)*sin(a), r*sin(e)]
+p_body = R_sensor_to_body * p_sensor + t_sensor_in_body
+```
 
-### 时间与原始数据
+`metadata.frame_id` 是 anchor 原点的测量坐标系。HI 应用角度正负号/零偏一次，但不执行安装外参、不把消息改名为 base_link。上层单独使用 mounting 做机体转换；平移后相对机体原点的距离和方向也会改变。
 
-- `sample_time_monotonic_ns` 与 `sample_clock_domain` 表示原始采样时刻及对应时钟域；可选采样 UTC 为 `sample_time_unix_ns`，0 表示未知。
-- `receive_time_monotonic_ns` 与 `clock_domain` 表示原始样本进入生产者的主机时间和会话。重复发布或回放不能将其刷新成当前时间。
-- `header.timestamp_unix_ns` 保留发布/日志关联语义，不替代采样时间；`header.sequence` 与观测 sequence 一致。
-- 多标签按生产者会话和流分别检查序号进展。跨主机不能直接相减单调时钟，消费者仍需本机超时检测。
+## 消息协议
 
-厂商 JSON 中的 `elapsed_ms` 在未明确时间原点和时钟前，不能当成采样时间或延迟。`device_sequence` 和 `batch_sequence` 保留各自语义，不直接混用为公共 sequence。`tag_status`、协议版本、`position_source` 等留给驱动诊断；未知状态位不能直接证明测量有效。
+`openember.msgs.sensor.v1.UwbObservation`：
 
-Nanopb 的 anchor_id、tag_id、configuration_revision 各为 `max_size=64`，含结尾 NUL；元数据沿用既有字符串上限。C++ Protobuf 不自动限制这些长度或校验数值，接收端仍需检查。
+| 字段 | 含义 |
+| --- | --- |
+| metadata | sensor/frame/stream ID、序号、采样/接收时间及各自时钟域 |
+| anchor_id / tag_id | 测量双方标识；不同角色 ID 数值相同或为 0 均不自动判错；未知 anchor 留空 |
+| range_m / azimuth_rad / elevation_rad | 标准化球坐标 |
+| range_valid / azimuth_valid / elevation_valid | 独立有效性，缺省 false；数值 0 不等于有效 |
+| position_m | 同一测量原点与 frame 的可选位置 |
+| position_xy_valid / position_z_valid | XY、Z 独立有效；没有 Z 不能补造高度为 0 |
+| position_source | UNSPECIFIED / SPHERICAL / DEVICE_CARTESIAN，区分推算结果和设备原生坐标 |
+| configuration_revision | 角度及安装配置版本，参数变化时更新 |
 
-## 产品 YAML
+原有字段 1–10 保持不变，新位置字段为 11–14。旧读端可以忽略新字段，旧消息的位置缺省无效。Nanopb 的 anchor/tag/revision 各最多 63 字节加 NUL；元数据沿用已有上限。C++ Protobuf 不自动校验数值与长度。
 
-配置位于四款机型各自的 `openember-quadruped/robots/<model>/uwb.yaml`，包括 P05、P05W、P30、P30W。配置与 `device.yaml` 分开，当前 HI 尚无 UWB endpoint，后续 owner 接入时显式加载。
+仅距离有效也可以发布；缺少角度不能补造三维位置。原生 XY 不会被另一次距离/角度投影覆盖，也不能在 Z 未知时任意三维旋转成 body 点。消息接收新鲜不代表定位有效。
 
-P05W 模板示例：
+### 时间
+
+- 原始样本进入主机的时间写入 receive_time_monotonic_ns，clock_domain 标识生产者会话；缓存重发不能刷新它。
+- 采样时间及 sample_clock_domain 只有确定其语义时才填，未知保持 0/空。header UTC 是发布/日志时间，不能替代采样时刻。
+- 按会话与 stream 检查进展；跨主机不能直接相减单调时钟，消费者仍需本地超时检测。
+
+## ONE1000 与 UT200-TD
+
+本机型号配置 ONE1000；UT200-TD 是对端 tag。UART 使用 115200、8N1、无流控。设备必须已绑定并正在测距，可使用厂商自启动方案或外部 BLE 协商；只读驱动不会代为完成绑定/启动。59 状态心跳不能当成目标测量。
+
+V3 帧使用 55 AA、LE16 TLV 长度和 TLV 内容的 CRC16-XMODEM（校验字段 BE16）。驱动校验 CRC、TLV 边界及有限数值，限制缓存、队列和目标数，支持拆包恢复、停止取消和断线报错，不自动重连。
+
+- **C5**：保留距离/方位，依据厂商水平投影 `distance*sin(pitch)` 将 pitch 转换为 `elevation=90°−pitch`。缺失/无效 pitch 时不产生完整位置。C5 index 不作为 anchor ID。
+- **C8**：保留设备原生 XY，不推算 elevation/Z。文档状态 0、−1 可用；−2、−3 及未知状态均无效。样例 state=1 未定义，暂不标为有效，原值出现在驱动警告中。
+- 设备 send-time 毫秒及 C5 index 只用于重复/倒退过滤，不冒充采样时钟；8 位帧序号不作为测量进展证明。设备重启导致倒退时需显式重启 owner。
+
+## 产品配置
+
+四机型均提供 `openember-quadruped/robots/<model>/uwb.yaml`，默认关闭，不自动加入现有实机 launch。HI 与产品离线外参工具共用该配置，旧 `uwb:` 格式仍由离线工具兼容。
 
 ```yaml
+# Optional read-only UWB HI owner. Enable only after serial path and axes are verified.
 schema_version: 1
-robot_id: P05W_C0_HW1D0
-uwb:
-  enabled: false
-  sensor_id: uwb0
-  frame_id: uwb_link
-  angles:
-    unit: degrees
-    azimuth_sign: 1
-    azimuth_offset_deg: 0
-    elevation_sign: 1
-    elevation_offset_deg: 0
-  mounting:
-    body_frame_id: base_link
-    translation_sensor_in_body_m: [0, 0, 0]
-    rotation_sensor_to_body_wxyz: [1, 0, 0, 0]
-    revision: p05w_c0_hw1d0-uwb-template-v1
+robot_id: P05_C0_HW1D0
+devices:
+  uwb0:
+    type: uwb
+    driver: one1000
+    protocol: one1000-v3
+    model: ONE1000
+    enabled: false
+    mode: readonly
+    frame_id: uwb_link
+    topic: /sensors/uwb/uwb0/observation
+    # Mock generation rate; real event-driven samples keep the device rate.
+    publish_rate_hz: 20
+    connection:
+      device: /dev/uwb_anchor
+      baud_rate: 115200
+      rx_poll_wait_ms: 5
+    angles:
+      unit: degrees
+      # normalized = sign * input_in_radians + offset_deg * pi / 180
+      azimuth_sign: 1
+      azimuth_offset_deg: 0
+      elevation_sign: 1
+      elevation_offset_deg: 0
+    mounting:
+      body_frame_id: base_link
+      translation_sensor_in_body_m: [0, 0, 0]
+      rotation_sensor_to_body_wxyz: [1, 0, 0, 0]
+      revision: p05_c0_hw1d0-uwb-template-v1
 ```
 
-### 第一步：厂商角度适配
+驱动先将协议单位/极角语义标准化；HI 随后应用 `angle_rad=sign*canonical_angle_rad+offset_deg*π/180`。因此 ONE1000 默认 elevation_sign=1、offset=0，不要再次做 90°−pitch。angles.unit 描述原始协议单位，ONE1000 只能为 degrees，不会对已标准化的样本二次转换。
 
-```text
-angle_rad = sign * input * unit_scale + offset_deg * π / 180
+mounting 使用单位四元数 w/x/y/z，表示 sensor 到 body 主动旋转；translation 是传感器原点在 body 中的位置。HI 校验这些参数并标记 revision，消费者才应用外参。不要用角度零偏和 mounting 重复修正同一个安装转角。
+
+## 构建与运行
+
+产品 menuconfig 启用 `PRODUCT_BUILD_REAL_UWB`，重新生成配置并构建。它选择核心 ONE1000 驱动和 HI UWB endpoint，依赖 sensor、LPIO、Link、messages、YAML 和 HI 服务。开发时使用包含 UWB contract capability 2 的 openember-msgs。
+
+确认实物测距状态、串口路径、前/左/上方向后，修改配置并更新 revision、enabled。从产品根目录显式运行：
+
+```bash
+"$OPENEMBER_REAL_BIN_DIR/openember_hardware_interface" --config robots/P05_C0_HW1D0/uwb.yaml
 ```
 
-unit 支持 degrees 和 radians；sign 只能为 +1 或 -1，先乘符号再加偏移。偏移参数始终使用度，公共输出始终使用弧度。省略 angles 时，默认输入度、正向左/上、偏移为 0。
+默认 topic 为 `/sensors/uwb/uwb0/observation`。真实采集随设备事件速率发布，publish_rate_hz 仅控制 mock 生成；不伪造定频样本、不输出运动命令。同一个串口只能有一个 owner。
 
-| 厂商输出约定 | 配置方法 |
-| --- | --- |
-| 方位角正向右 | `azimuth_sign: -1` |
-| 方位零方向不同 | 用 `azimuth_offset_deg` 修正 |
-| 仰角正向下 | `elevation_sign: -1` |
-| 从天顶开始的极角 | `elevation_sign: -1`、`elevation_offset_deg: 90` |
+## 验证与资料
 
-### 第二步：模块安装外参
+本机覆盖文档 C5/C8/59 样例、CRC/TLV/拆包/噪声恢复、无效 pitch、未知状态、串口独占/恢复设置/取消/断线、时间进展与回绕、UART→HI→Link、旧字段兼容及 Nanopb XY 往返；产品测试覆盖四机型配置和安装坐标。未使用真实模块，绑定、方向、固件差异和长稳仍需实测。
 
-```text
-p_body = R(rotation_sensor_to_body_wxyz) * p_sensor
-         + translation_sensor_in_body_m
+实现依据用户提供的《ONE1000_AOA定位和雷达_串口协议 V3.3 261020》《ONE1000极坐标换算到XY坐标 V0.1 20260114》，并对照 GeekUWB `one1000-v3` 实现及离线样例。没有复制或修改厂商资料、GeekUWB 代码。
+
+## Web 只读预览
+
+“传感器 → UWB”显示距离、方位/仰角、相对 XYZ、目标列表和 XY 示意。消息通过 Link 进入 Web，网页不会打开串口。各目标独立记录序号与会话，重复或已退出会话不刷新有效期；超过 1 秒未更新时隐藏目标点，缺失或无效字段显示“—”。浅色与深色主题共用控制台颜色变量。
+
+P05W 的 `products/P05W_C0_HW1D0/uwb-preview.launch.yaml` 只启动 UWB HI、主机监测和 Web。准备好实际串口及启用的配置，再从产品根目录运行：
+
+```bash
+source scripts/rk3588-env.sh P05W_C0_HW1D0
+export OPENEMBER_REAL_BIN_DIR="$PWD/build/aarch64/P05W_C0_HW1D0/bin"
+export OPENEMBER_UWB_CONFIG=/tmp/openember-uwb-preview/device.yaml
+"$OPENEMBER_REAL_BIN_DIR/launch_manager" --launch products/P05W_C0_HW1D0/uwb-preview.launch.yaml --pid-file /tmp/openember-uwb-preview.pid
 ```
 
-四元数按 w/x/y/z 排列，表示从 sensor 到 body 的主动旋转；平移是传感器原点在 body 中的位置，单位米。例如模块相对机体绕 +Z 左转 90°，四元数为 `[0.7071067811865476, 0, 0, 0.7071067811865476]`。
+访问 `http://<设备IP>:18090/#uwb` 并用设备账户登录。示例 /tmp 路径不是持久部署配置，需提前准备。正式运行前先停止预览，释放串口和 Web 端口：
 
-厂商角度定义放在 angles，实际安装放在 mounting，避免用零偏和安装旋转重复修正同一个转角。模块正反面示意图只是同一物理方向的两侧视图，不据观察面自动反号。
+```bash
+"$OPENEMBER_REAL_BIN_DIR/launch_manager" stop --pid-file /tmp/openember-uwb-preview.pid
+```
 
-**anchor 原点不等于机体原点。** 平移之后，相对机体的距离和角度可能变化，不能只把 frame_id 改为 base_link，却继续沿用 anchor 球坐标。公共 UwbObservation 使用标准化后的 anchor 观测；跟随消费者使用转换后的 body 位置。
-
-修改角度或外参时更新 revision，并在后续 owner/跟踪器接入时处理配置版本变化。默认单位外参是配置模板，不代表某款模块或实际安装已经标定。
-
-## 实现范围与验证
-
-`openember-quadruped/packages/quadruped_uwb` 提供配置加载和 `ProjectMeasurement`。校验覆盖型号、未知/重复字段、非有限参数、向量长度、单位四元数及 sensor/body 坐标系区分。转换返回标准化球坐标、sensor 位置和 body 位置，并分别标记有效性。
-
-目前 enabled=false 是未来采集的默认值；离线计算不受此开关影响，改为 true 也不会启动设备。当前 YAML 未接入实机 launch，尚无串口/JSON 解析、Link UWB 发布、Web UWB Tab 或跟随控制。
-
-2026-11-30 的本机验证结果：
-
-- 协议 C++ / Nanopb 回归 7/7 通过，包含部分测量有效性和消息往返。
-- 产品 `quadruped_uwb_coordinates` 1/1 通过，覆盖四机型配置、前/左/右/上/下、角度跨界、单位/符号/零偏、旋转和平移、缺失通道及非法数据。
-
-这些结果不代表真实 UWB 驱动或跟随功能已验收。权威定义见 `openember-msgs` 的 `uwb.proto`、`docs/uwb-observation-contract.md`，产品实现说明见 `openember-quadruped/docs/uwb-coordinates.md`。
+Web 默认订阅 `/sensors/uwb/uwb0/observation`，可用 `--uwb-topic` 修改；HI 可用 `--connect` 指定统一 Link 路由，并支持 launch_manager 就绪通知。预览不启动 CAN、PMU、遥控或电机控制。
