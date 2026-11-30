@@ -27,7 +27,7 @@ sidebar_position: 5
 | [`log/v1`](./msgs/log.md) | 结构化日志 | 与告警语义分离 |
 | [`device/v1`](./msgs/device.md) | 设备信息、状态与查询 | 设备清单 |
 | [`runtime/v1`](./msgs/runtime.md) | 进程启停与事件 | 启动管理 |
-| [`sensor/v1`](./msgs/sensor.md) | IMU、温度、GNSS、`ScalarSample` | 含 IMU 契约扩展 |
+| [`sensor/v1`](./msgs/sensor.md) | IMU、温度、GNSS、UWB、`ScalarSample` 等 | IMU 契约扩展；[UWB 观测与坐标配置](./uwb-coordinates.md) |
 | [`actuator/v1` · `v2`](./msgs/actuator.md) | 关节命令 / 状态；v2 租约与控制 | v2 有独立控制契约 |
 | [`motion/v1`](./msgs/motion.md) | 高层速度、模式、动作与租约 | 与关节 HI 分离 |
 | [`power/v1`](./msgs/power.md) | 电池 / 电源观测与类型化控制 | 有效性与回执契约 |

@@ -7,6 +7,8 @@ sidebar_position: 9
 包名：`openember.msgs.sensor.v1`  
 定义：`proto/openember/msgs/sensor/v1/sensor.proto`
 
+UWB 观测另定义于同包的 `uwb.proto`，共用 `observation.proto` 中的观测元数据。
+
 传感器样本与状态。IMU 含兼容扩展字段；通用标量用 `ScalarSample`。
 
 ## 消息
@@ -18,6 +20,7 @@ sidebar_position: 9
 | `TemperatureSample` | 温度样本 |
 | `ScalarSample` | 通用单标量：`quantity` + `value` + `unit` |
 | `GnssFix` | GNSS 定位解 |
+| `UwbObservation` | tag 相对 anchor 的距离、方位角与仰角 |
 | `SensorStatus` | 传感器可用性 / 状态 |
 
 ## 枚举
@@ -37,3 +40,13 @@ sidebar_position: 9
 - `receive_time_monotonic_ns` 是样本进入生产者的接收时间，重复发布不得刷新。
 - 跨主机不能直接相减 monotonic；用本机超时与序号进展判断新鲜度。
 - CMake 能力标记 `OPENEMBER_IMU_CONTRACT_VERSION=1` 表示包含该扩展。
+
+## 契约要点（UWB）
+
+- `SensorType` 追加 `SENSOR_TYPE_UWB=6`，保留既有编号。
+- 公共坐标为右手 X 向前、Y 向左、Z 向上，单位米/弧度；方位角正向左，仰角正向上。
+- `range_valid`、`azimuth_valid`、`elevation_valid` 分别标记有效性，缺失角度不补成 0。
+- frame_id 对应 anchor 测量原点；厂商角度适配和 sensor-to-body 安装变换分别配置，不能只改 frame_id 来冒充坐标转换。
+- 当前实现为消息与离线转换，真实采集和跟随控制尚未接入。
+
+字段、时间约定和产品 YAML 示例见 [UWB 观测与坐标配置](../uwb-coordinates.md)。完整契约位于 `openember-msgs/docs/uwb-observation-contract.md`。

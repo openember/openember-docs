@@ -27,7 +27,7 @@ Core principles:
 | [`log/v1`](./msgs/log.md) | Structured logs | Separate from alert semantics |
 | [`device/v1`](./msgs/device.md) | Device info, state, and queries | Device inventory |
 | [`runtime/v1`](./msgs/runtime.md) | Process start/stop and events | Launch management |
-| [`sensor/v1`](./msgs/sensor.md) | IMU, temperature, GNSS, `ScalarSample` | Includes IMU contract extension |
+| [`sensor/v1`](./msgs/sensor.md) | IMU, temperature, GNSS, UWB, `ScalarSample`, and others | IMU contract extension; [UWB observations and coordinates](./uwb-coordinates.md) |
 | [`actuator/v1` · `v2`](./msgs/actuator.md) | Joint command / state; v2 lease and control | v2 has a dedicated control contract |
 | [`motion/v1`](./msgs/motion.md) | High-level velocity, modes, actions, and lease | Separate from joint HI |
 | [`power/v1`](./msgs/power.md) | Battery / power observation and typed control | Validity and receipt contract |
