@@ -2,5 +2,32 @@
   "version.label": {
     "message": "Next",
     "description": "The label for version current"
+  },
+  "sidebar.tutorialSidebar.category.getting-started": {
+    "message": "Getting started and architecture"
+  },
+  "sidebar.tutorialSidebar.category.build-and-configuration": {
+    "message": "Build and configuration"
+  },
+  "sidebar.tutorialSidebar.category.communication-and-protocols": {
+    "message": "Communication and protocols"
+  },
+  "sidebar.tutorialSidebar.category.message-packages": {
+    "message": "Message package reference"
+  },
+  "sidebar.tutorialSidebar.category.runtime-and-devices": {
+    "message": "Runtime and devices"
+  },
+  "sidebar.tutorialSidebar.category.components-and-alerts": {
+    "message": "Components and alerts"
+  },
+  "sidebar.tutorialSidebar.category.release-and-operations": {
+    "message": "Release and operations"
+  },
+  "sidebar.tutorialSidebar.category.examples-and-demos": {
+    "message": "Examples and demos"
+  },
+  "sidebar.tutorialSidebar.category.coding-guidelines": {
+    "message": "Coding guidelines"
   }
 }

@@ -47,6 +47,21 @@ OpenEmber 仓库内置 `scripts/ember`；**openember-cli** 仓库也提供独立
 | [openember-cli](https://github.com/openember/openember-cli) | `ember` CLI 与 Bash 补全 |
 | [openember-docs](https://github.com/openember/openember-docs) | 本站文档源码 |
 
+## 如何阅读文档
+
+侧栏按任务分为 8 个章节。第一次接触 OpenEmber，可以按“入门与架构 → 构建与配置 → Turtle Demo”的顺序跑通工程，再按需要查阅模块和协议；部署设备时进入“发布与运维”。
+
+| 章节 | 阅读目的与入口 |
+| --- | --- |
+| 入门与架构 | 了解[框架分层](./architecture-overview.md)，[创建产品工程](./product-quickstart.md) |
+| 构建与配置 | [构建 OpenEmber](./build-openember.md) 或 [EmberLite](./build-emberlite.md)，使用 [CLI](./cli-ember.md)，区分[构建配置与运行参数](./configuration.md) |
+| 通信与协议 | 先了解 [Link](./openember-link.md) 与[公共消息](./openember-msgs.md)，再查阅按包整理的消息参考 |
+| 运行时与设备 | 配置[启动编排](./launch-and-system-state.md)、[主机与网络服务](./host-and-network-services.md)，接入[网络管理](./network-monitor.md)、[IMU](./imu-management.md) 和 [UWB](./uwb-coordinates.md) |
+| 组件与告警 | 使用[日志](./openember-logging.md)、[线程池](./openember-thread-pool.md)、[算法](./openember-algorithm.md)，理解[检测与响应](./detection-and-response.md)、[告警组件](./alerts.md)及其 [Link 通道](./alerts-link.md) |
+| 发布与运维 | 制作[离线运行包并配置自启动](./runtime-release.md)，查阅 [RBU 升级包规范](./rbu-specification.md) |
+| 示例与演示 | 从 [Turtle Demo](./turtle-demo.md) 开始，了解 [Rover](./rover-demo.md) 与[农业站](./agri-station-demo.md)的产品规划 |
+| 开发规范 | 查阅 [C++](./styleguide/cpp-style-guide.md) 与 [C](./styleguide/c-style-guide.md) 编程风格 |
+
 ## 下一步
 
 - 了解分层结构：[架构概览](./architecture-overview.md)

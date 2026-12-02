@@ -24,6 +24,12 @@ yarn build
 
 This command generates static content into the `build` directory and can be served using any static contents hosting service.
 
+## Documentation navigation and translations
+
+`sidebars.ts` defines eight task-based sections and their reading order. Document IDs and filenames remain stable so reorganizing navigation preserves existing URLs and cross-links. The message-package reference is generated from `docs/msgs/` and keeps each package's `sidebar_position`; other pages are explicitly listed in the sidebar rather than globally sorted by their frontmatter positions.
+
+When adding a page, place it in the appropriate sidebar section and add its English counterpart under `i18n/en/docusaurus-plugin-content-docs/current/`. Category labels use stable `key` values, translated in `i18n/en/docusaurus-plugin-content-docs/current.json`. The Chinese and English introductions provide the same reading map. Keep all existing pages reachable when changing navigation, and run `yarn build` to verify both locales and internal links.
+
 ## Deployment
 
 Using SSH:

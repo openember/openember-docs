@@ -47,6 +47,21 @@ Build steps: [Build OpenEmber](./build-openember.md) and [Build EmberLite](./bui
 | [openember-cli](https://github.com/openember/openember-cli) | `ember` CLI and Bash completion |
 | [openember-docs](https://github.com/openember/openember-docs) | Source for this documentation site |
 
+## Reading map
+
+The sidebar groups documents into eight task-based sections. If you are new to OpenEmber, follow “Getting started and architecture → Build and configuration → Turtle Demo” to bring up a project, then consult the components and protocols you need. Use “Release and operations” when deploying to a device.
+
+| Section | Purpose and entry points |
+| --- | --- |
+| Getting started and architecture | Understand the [framework layers](./architecture-overview.md) and [create a product](./product-quickstart.md) |
+| Build and configuration | Build [OpenEmber](./build-openember.md) or [EmberLite](./build-emberlite.md), use the [CLI](./cli-ember.md), and distinguish [build configuration from runtime parameters](./configuration.md) |
+| Communication and protocols | Start with [Link](./openember-link.md) and [public messages](./openember-msgs.md), then consult the per-package message reference |
+| Runtime and devices | Configure [launch orchestration](./launch-and-system-state.md) and [host/network services](./host-and-network-services.md); use [network management](./network-monitor.md), [IMU](./imu-management.md), and [UWB](./uwb-coordinates.md) |
+| Components and alerts | Use [logging](./openember-logging.md), [thread pools](./openember-thread-pool.md), and [algorithms](./openember-algorithm.md); understand [detection and response](./detection-and-response.md), [alerts](./alerts.md), and their [Link channel](./alerts-link.md) |
+| Release and operations | Create [offline bundles and configure boot startup](./runtime-release.md); consult the [RBU update-bundle specification](./rbu-specification.md) |
+| Examples and demos | Start with [Turtle Demo](./turtle-demo.md), then explore the [Rover](./rover-demo.md) and [agri station](./agri-station-demo.md) product plans |
+| Coding guidelines | Consult the [C++](./styleguide/cpp-style-guide.md) and [C](./styleguide/c-style-guide.md) style guides |
+
 ## Next steps
 
 - Layered structure: [Architecture overview](./architecture-overview.md)
