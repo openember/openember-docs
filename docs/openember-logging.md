@@ -65,13 +65,13 @@ runtime:
     backups: 3
 ```
 
-每个节点仅通过 `Logger` / `LOG_*` 写 `<node>.jsonl`；统一接口默认仍输出终端，但不自动收集 stdout/stderr，旧 `capture_console` 配置应删除。同一进程的模块以 logger_name 区分，Web 按时间合并。文件位于 `<directory>/<robot_id>/<run_id>/`，备份按 `.1.jsonl` 等轮换，重启复用同一组文件；默认每节点最多约 8 MiB。不是整机总配额，不保证断电不丢。
+每个节点仅通过 `Logger` / `LOG_*` 写 `<node>.jsonl`；统一接口默认仍输出终端，但不自动收集 stdout/stderr，旧 `capture_console` 配置应删除。同一进程的模块以 logger_name 区分，Web 按时间合并。文件位于 `<directory>/<robot_id>/<run_id>/`，备份按 `.1.jsonl` 等轮换；同一次整套运行内节点重启复用文件，重新启动整套程序则使用新的运行目录。示例配置每节点最多约 8 MiB。不是整机总配额，不保证断电不丢。
 
 公共 `log/v1/LogRecord` 通过本机 Link 的 `/openember/log` 提供实时流，Header 带机器人、节点、启动会话、序号和时间；PID、truncated 使用 fields。业务线程尝试提交有界队列，队列忙或满允许丢弃，写失败和发布失败分别计数并报告。topic 不承担历史回放。
 
 公共 `journal.hpp` 提供 `QueryLogs`，支持节点、最低等级、关键词、时间和游标。产品 Web 复用它提供认证后的历史分页与 JSONL 下载；每次最多 1000 条，默认 16 MiB/约 300 ms 扫描，达到边界返回 partial，不能当作全量日志数据库。日志仅由统一 Logger 接口产生，不支持 console 采集，也不区分 app/console 来源；文件为 `<node>.jsonl`、轮换文件为 `<node>.<序号>.jsonl`、锁为 `<node>.lock`，记录不含 origin 字段。日志线程在退出前自行释放 Link 发布器与会话，避免在主线程退出清理阶段调用中间件。异常进程退出由 launch_manager 记录 ERROR。首版不启动早期 `services/logger` 原型，不加入动态配置或云上传。
 
-产品默认目录由启动脚本设为 `$HOME/.local/state/openember/log`。独立启动通过 `OPENEMBER_LOG_DIR` 等变量接入；不设置时保留原 spdlog sinks。完整参数、失败语义和验证说明见源码仓库 `openember/docs/components/runtime-logging.md`。
+产品开发启动脚本默认设为 `$HOME/.local/state/openember/log`；已安装的四足发布版本默认使用 `/data/log`，其他产品按发布声明配置。独立启动通过 `OPENEMBER_LOG_DIR` 等变量接入；不设置时保留原 spdlog sinks。完整参数、失败语义和验证说明见源码仓库 `openember/docs/components/runtime-logging.md` 及[离线发布与开机自启动](./runtime-release.md)。
 
 ## EmberLite
 

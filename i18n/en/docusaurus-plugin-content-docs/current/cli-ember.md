@@ -32,7 +32,7 @@ These are the current entry points of the CLI bundled with OpenEmber. Use `./scr
 | `genconfig --product <model>` | Generate or refresh the model configuration non-interactively |
 | `update --product <model>` | Resolve the configuration and refresh CMake without fetching Git sources |
 | `savedefconfig --product <model>` | Save the working config's delta against the shared baseline into the model default file |
-| `build --product <model> -j 4` | Build into `build/<model>/` |
+| `build --product <model> -j 4` | Build into `build/<architecture>/<model>/` |
 | `run --product <model> --dry-run` | Print the launch command without starting processes |
 | `run --product <model>` | Start the model configuration through launch_manager |
 | `package --product <model> --build-dir DIR --release VERSION --output DIR` | Package already built targets; does not implicitly build, install, or start software |
@@ -58,7 +58,7 @@ These asset roots are specific to the P05W declaration. Other products provide t
 
 ## Saving configuration: menu Save, savedefconfig, and defconfig
 
-Menu **Save** writes the full working configuration. If you keep the default filename and exit normally, the config is written to `build/<model>/.config` and later builds use that file. Choosing another filename exports a full copy. The temporary path shown at the top of the menu belongs to the editing session; on a normal exit the tool writes the real file.
+Menu **Save** writes the full working configuration. If you keep the default filename and exit normally, the config is written to `build/<architecture>/<model>/.config` and later builds use that file. Choosing another filename exports a full copy. The temporary path shown at the top of the menu belongs to the editing session; on a normal exit the tool writes the real file.
 
 `ember savedefconfig --product DEMO_A` saves that model's existing working config as a delta against the project's shared baseline, into `products/DEMO_A/product.defconfig`, so it can be versioned. `ember defconfig --product DEMO_A` resets in the other direction: it regenerates the working config from the shared baseline and the model defaults, and backs up the previous file as `.config.pre-defconfig`.
 
@@ -69,7 +69,7 @@ Menu **Save** writes the full working configuration. If you keep the default fil
 | Variable | Meaning |
 |----------|---------|
 | `OPENEMBER_ROOT` | Force the project root (highest priority) |
-| `OPENEMBER_BUILD_DIR` | Default build directory name (default `build`) |
+| `OPENEMBER_BUILD_DIR` | Override the automatically selected build directory |
 | `OPENEMBER_CMAKE_LOCAL` | Local CMake initial cache; defaults to `.ember-local.cmake` at the project root and holds SDK and toolchain paths |
 | `OPENEMBER_JOBS` | Parallel build jobs; defaults to half the available logical CPUs, rounded down, minimum 1 and maximum 8; overridden by `-j` / `--jobs` |
 | `CARGO_BUILD_JOBS` | Cargo-specific job count; follows the selected build jobs unless explicitly overridden |
@@ -145,3 +145,11 @@ Registration data defaults to `~/.openember/ember/`.
 | `install` / `uninstall` | Link `ember` onto `PATH` (default `~/.local/bin`) |
 
 Full manual: [openember-cli README](https://github.com/openember/openember-cli/blob/main/README.md).
+
+## Architecture-specific build directories
+
+Native product builds default to `build/<architecture>/<model>/`, such as `build/x86_64/DEMO_A/` and `build/aarch64/DEMO_A/`. Standalone framework builds default to `build/<architecture>/`. Architecture is detected on the executing host through `uname -m`, normalizing `amd64` to `x86_64` and `arm64` to `aarch64`.
+
+The most recently used model and custom directory are recorded in `build/<architecture>/.ember-active`, separating development-host and target-board choices when sources are shared over NFS. The old `build/.ember-active` is no longer loaded automatically. `--build-dir`, positional directory arguments, and `OPENEMBER_BUILD_DIR` can still select existing directories, which are neither moved nor deleted automatically. CMake caches contain absolute paths; moving directories is not a cache-migration method.
+
+Directory naming does not select a compiler or guarantee ABI compatibility. Cross-compilation requires an explicit target toolchain and corresponding build directory; automatic architecture detection currently serves native builds. Different architectures may retain separate `.config` files within the same product tree, with dependency paths supplied through each build's `OPENEMBER_CMAKE_LOCAL` initial cache.

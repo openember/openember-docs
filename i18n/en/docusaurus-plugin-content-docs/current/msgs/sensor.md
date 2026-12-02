@@ -45,8 +45,9 @@ Full rules are in `openember-msgs` `docs/imu-contract.md`. Summary:
 
 - SensorType appends `SENSOR_TYPE_UWB=6` without changing existing values.
 - Public axes are X forward, Y left, Z up; units are metres and radians, with azimuth positive left and elevation positive up.
-- Measurement channels have independent validity. Missing angles must not become zero-valued inputs to a 3D position.
+- `range_valid`, `azimuth_valid`, and `elevation_valid` are independent. Missing angles must not become zero-valued inputs to a 3D position.
 - frame_id identifies the normalized anchor measurement frame. A body-relative position requires mounting rotation and translation, not a frame rename.
 - Product YAML separates vendor conventions and mounting extrinsics; update configuration_revision when changing them.
+- The generic interface, ONE1000 read-only acquisition, HI/Link publication, and Web observations are implemented. Following control remains unimplemented.
 
-See [UWB observations and coordinate configuration](../uwb-coordinates.md) for fields, time semantics, YAML examples, and current implementation scope. The full contract is in openember-msgs docs/uwb-observation-contract.md.
+See [UWB observations and coordinate configuration](../uwb-coordinates.md) for fields, time semantics, YAML examples, and current implementation scope. The full contract is in `openember-msgs/docs/uwb-observation-contract.md`.

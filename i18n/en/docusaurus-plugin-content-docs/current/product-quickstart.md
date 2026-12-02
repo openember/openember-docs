@@ -216,7 +216,7 @@ Add model dirs under `products/`, each with its own `product.defconfig`, `hardwa
 ./openember/scripts/ember run --product robot-a --dry-run
 ```
 
-Share business code, keep config per model, isolate artifacts under `build/<model>/`. Explicit `--product` is the clearest; without it tools reuse the selected model, initially from `product.default`.
+Share business code, keep config per model, isolate artifacts under `build/<architecture>/<model>/`. Explicit `--product` is the clearest; without it tools reuse the selected model, initially from `product.default`.
 
 Full split between build options and module runtime parameters: [Build configuration and runtime parameters](./configuration).
 

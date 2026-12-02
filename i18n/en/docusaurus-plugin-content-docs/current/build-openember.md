@@ -6,7 +6,7 @@ sidebar_position: 3
 
 OpenEmber uses **Kconfig** to produce `build/.config`. Scripts then generate `build/config.cmake`, which **CMake** reads to drive the build. Linux with GCC/G++ is recommended. The minimum CMake version is whatever the repository `CMakeLists.txt` currently requires.
 
-This page covers building the framework repository. Creating a standalone product, `build/<model>/` outputs, and the run flow are in [Create your first product](./product-quickstart.md).
+This page covers building the framework repository. Creating a standalone product, `build/<architecture>/<model>/` outputs, and the run flow are in [Create your first product](./product-quickstart.md).
 
 Kconfig selects build capabilities. Device parameters that change often during debugging live in YAML. Boundaries and how to read them are in [Build configuration and runtime parameters](./configuration).
 

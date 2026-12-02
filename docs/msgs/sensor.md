@@ -47,6 +47,6 @@ UWB 观测另定义于同包的 `uwb.proto`，共用 `observation.proto` 中的�
 - 公共坐标为右手 X 向前、Y 向左、Z 向上，单位米/弧度；方位角正向左，仰角正向上。
 - `range_valid`、`azimuth_valid`、`elevation_valid` 分别标记有效性，缺失角度不补成 0。
 - frame_id 对应 anchor 测量原点；厂商角度适配和 sensor-to-body 安装变换分别配置，不能只改 frame_id 来冒充坐标转换。
-- 当前实现为消息与离线转换，真实采集和跟随控制尚未接入。
+- 已实现通用接口、ONE1000 只读采集、HI/Link 发布及 Web 观测，跟随控制尚未实现。
 
 字段、时间约定和产品 YAML 示例见 [UWB 观测与坐标配置](../uwb-coordinates.md)。完整契约位于 `openember-msgs/docs/uwb-observation-contract.md`。

@@ -14,7 +14,7 @@ The sensor interface has no Link/Protobuf dependency. HI owns the serial port; c
 
 Configuration and firmware updates belong to separate optional capabilities executed by the same owner. Both capabilities are currently false; this version does not promise a vendor settings or upgrade API. Restarted acquisition needs a new clock domain.
 
-## Frames and messages
+## Public coordinates
 
 Use right-handed ROS axes: X forward, Y left, Z up; metres and radians. Azimuth is zero along +X, positive towards +Y, in `[-π,π)`. Elevation is zero in the XY plane and positive up, in `[-π/2,π/2]`; it is not Euler pitch or tag attitude.
 
@@ -23,7 +23,9 @@ p_sensor = [r*cos(e)*cos(a), r*cos(e)*sin(a), r*sin(e)]
 p_body = R_sensor_to_body * p_sensor + t_sensor_in_body
 ```
 
-HI applies configured angle signs/offsets once. Published metadata.frame_id remains at the anchor measurement origin. Mounting is validated and revision-stamped but is applied separately by the consumer; renaming the frame without transforming coordinates is invalid.
+HI applies configured angle signs/offsets once. Published `metadata.frame_id` remains at the anchor measurement origin. HI does not apply mounting extrinsics or rename the message frame to base_link. Consumers apply the mounting transform separately; translating to the body origin also changes relative range and direction. Renaming a frame without transforming coordinates is invalid.
+
+## Message contract
 
 `openember.msgs.sensor.v1.UwbObservation`:
 
@@ -42,7 +44,11 @@ Fields 1–10 are unchanged; position fields are additive 11–14. Older readers
 
 Preserve native XY rather than recomputing it from range/azimuth. Partial spherical data cannot produce a full 3D point. XY without Z cannot generally undergo arbitrary 3D mounting rotation into a body point. Fresh transport does not prove a valid measurement.
 
-Receive time records entry into the host and must not be refreshed by cached replay. Unknown acquisition time stays zero/empty; publishing UTC is separate. Track progress by session and stream. Monotonic clocks on different hosts cannot be subtracted directly; consumers still need local arrival timeouts.
+### Time
+
+- receive_time_monotonic_ns records the raw sample's entry into the host; clock_domain identifies the producer session. Cached replay must not refresh it.
+- sample time and sample_clock_domain are filled only when their meaning is established; otherwise they stay zero/empty. Header UTC is publication/logging time, not acquisition time.
+- Track progress by session and stream. Monotonic clocks on different hosts cannot be subtracted directly; consumers still need local arrival timeouts.
 
 ## ONE1000 / UT200-TD
 
@@ -111,7 +117,7 @@ Default topic: `/sensors/uwb/uwb0/observation`. Real samples follow device event
 
 ## Validation and references
 
-Tests cover vendor C5/C8/59 fixtures, CRC/TLV/fragment/noise recovery, invalid pitch/state, exclusive UART ownership/settings restoration/cancellation/disconnect, time progress/wrap, UART→HI→Link, legacy field compatibility, Nanopb XY roundtrip and four product coordinate profiles. Physical axes, binding, firmware differences and sustained operation still need device validation.
+Offline tests cover vendor C5/C8/59 fixtures, CRC/TLV/fragment/noise recovery, invalid pitch/state, exclusive UART ownership/settings restoration/cancellation/disconnect, time progress/wrap, UART→HI→Link, legacy field compatibility, Nanopb XY roundtrip and four product coordinate profiles. Physical ONE1000 UART acquisition has also been checked. Axis calibration, binding behavior, firmware differences, and sustained operation still need further validation.
 
 Implementation uses the supplied ONE1000 serial protocol V3.3 (261020), polar-to-XY guide V0.1 (20260114), and cross-checks GeekUWB's one1000-v3 parser and fixtures. Vendor files and GeekUWB sources were neither copied nor modified.
 

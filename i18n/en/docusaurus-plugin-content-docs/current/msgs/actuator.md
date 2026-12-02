@@ -47,3 +47,5 @@ Enums: `JointControlMode`, `ControllerState`, `ControlOperation`, `ControlResult
 - First edition is same-host online control: `clock_domain=host-monotonic:<boot-id>`.
 - `JointCommand` must cover every joint in capabilities; no partial update; any illegal item rejects the whole command.
 - CMake property `OPENEMBER_ACTUATOR_CONTRACT_VERSION=2` only proves generation, not that an HI endpoint exists.
+
+`JointCapability.hardware_effort_limit_supported` states whether the backend can configure a device-side total-effort limit; it defaults to false. MIT control may execute in the motor's inner loop. `max_effort` remains a target budget used for admission and monitoring, but without hardware limiting, feedforward clamping, pre-send total-effort estimates, and feedback-overlimit stops cannot guarantee that instantaneous inner-loop total effort stays within that budget. Applications requiring a hardware total-effort guarantee must select a backend using this capability.

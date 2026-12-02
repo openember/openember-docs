@@ -31,7 +31,7 @@ Products may organize parameters by model, for example:
 products/DEMO_A/
   product.defconfig
   launch.yaml
-  hardware.yaml
+  device.yaml
   motion-control.yaml
 ```
 
@@ -92,17 +92,17 @@ Related entry points: [Create your first product](./product-quickstart), build f
 
 ## Saving and restoring model build configs
 
-One product tree can contain multiple models. `products/<model>/product.defconfig` is the versioned model default; `build/<model>/.config` is the full working build config for that model. On first configure, tools merge the shared baseline `openember.defconfig` (if present) with the model default, then resolve Kconfig defaults and dependencies. When `.config` already exists, `menuconfig` keeps using it and does not reload the model default every time. Examples below use `DEMO_A` and `DEMO_B`.
+One product tree can contain multiple models. `products/<model>/product.defconfig` is the versioned model default; `build/<architecture>/<model>/.config` is the full working build config for that model. On first configure, tools merge the shared baseline `openember.defconfig` (if present) with the model default, then resolve Kconfig defaults and dependencies. When `.config` already exists, `menuconfig` keeps using it and does not reload the model default every time. Examples below use `DEMO_A` and `DEMO_B`.
 
 | Operation | Read / write direction | Purpose |
 | --- | --- | --- |
-| `ember menuconfig --product DEMO_A` | Opens the model’s working config; on save + normal exit updates `build/DEMO_A/.config` | Adjust features for this build |
+| `ember menuconfig --product DEMO_A` | Opens the model’s working config; on save + normal exit updates `build/<architecture>/DEMO_A/.config` | Adjust features for this build |
 | Menu **Save** (keep default filename) | Saves the full config in the menu editor; on normal exit writes back that model’s `.config` | Persist menu edits |
 | Menu **Save** (other filename) | Saves a full config copy elsewhere | Export a copy; does not register a new model |
-| `ember savedefconfig --product DEMO_A` | `build/DEMO_A/.config` → `products/DEMO_A/product.defconfig` | Commit a verified selection as the model default |
-| `ember defconfig --product DEMO_A` | Shared baseline + model default → `build/DEMO_A/.config` | Reset to model defaults; existing `.config` is backed up as `.config.pre-defconfig` |
+| `ember savedefconfig --product DEMO_A` | `build/<architecture>/DEMO_A/.config` → `products/DEMO_A/product.defconfig` | Commit a verified selection as the model default |
+| `ember defconfig --product DEMO_A` | Shared baseline + model default → `build/<architecture>/DEMO_A/.config` | Reset to model defaults; existing `.config` is backed up as `.config.pre-defconfig` |
 
-Menu Save behaves like Linux kernel menuconfig: save the full config or Save As. The current wrapper edits under a temp dir first, so the header may show `build/<model>/.kconfig.XXXXXX/.config`. Only after keeping the default save path and exiting normally does the tool write the formal `.config` and refresh `config.cmake`. Do not treat the temp path as a long-term config location. Save As only exports; it does not replace saving to the default path and does not automatically change `CONFIG_PRODUCT_MODEL`.
+Menu Save behaves like Linux kernel menuconfig: save the full config or Save As. The current wrapper edits under a temp dir first, so the header may show `build/<architecture>/<model>/.kconfig.XXXXXX/.config`. Only after keeping the default save path and exiting normally does the tool write the formal `.config` and refresh `config.cmake`. Do not treat the temp path as a long-term config location. Save As only exports; it does not replace saving to the default path and does not automatically change `CONFIG_PRODUCT_MODEL`.
 
 `savedefconfig` stores the delta versus the **resolved shared project baseline**, keeping the model id. It is not a raw copy of `.config`, nor only a diff against raw Kconfig defaults. The resulting `product.defconfig` is for Git, reproduction by other developers, and regenerating config after cleaning the build tree. It does not create a new product repo, switch models, or auto-generate launch/hardware configs.
 
@@ -131,10 +131,18 @@ ember menuconfig --product DEMO_B
 ember savedefconfig --product DEMO_B
 ```
 
-Reads and writes then belong to `DEMO_B`, with default build dir `build/DEMO_B/`. Copying assumes a usable `DEMO_A` already exists; after copy, still check model-specific Kconfig conditions and capability selections. Menu Save As into a new directory does not finish those adaptations.
+Reads and writes then belong to `DEMO_B`, with default build dir `build/<architecture>/DEMO_B/`. Copying assumes a usable `DEMO_A` already exists; after copy, still check model-specific Kconfig conditions and capability selections. Menu Save As into a new directory does not finish those adaptations.
 
 These steps only establish build config. To start with `ember run`, also prepare that model’s `launch.yaml`, provide `hardware.yaml` and module runtime parameters as needed, and validate model, device, and resource paths inside them. Creating a brand-new product repo uses `ember new <name> --model <model>`—that is a different operation from adding a model to an existing product.
 
 ### Local build environment
 
 Host SDK, toolchain, and dependency source paths may go in an ignored `.ember-local.cmake` (loaded on every `update` / `build`), or another file via `OPENEMBER_CMAKE_LOCAL`. Dependency source versions still come from dependency lists and the actual source baselines. Do not rely on feature toggles left only in an old `CMakeCache.txt` and not recorded in the model config.
+
+## Grouping simple peripherals
+
+Products may group simple peripherals such as IMUs in one `device.yaml`, loaded by HI when its node starts. HI supports `schema_version: 1`, `robot_id`, and a `devices` mapping keyed by instance name. Each instance declares `type`, `driver`, `enabled`, `mode`, `frame_id`, `topic`, and `connection`. The older `hardware_interface/endpoints` format remains supported. The filename itself does not trigger loading: explicitly pass it to the node with `--config`.
+
+For example, the optional core `OPENEMBER_SENSOR_YESENSE` provides a read-only YIS321 driver. Its instance uses `type: imu`, `driver: yesense_readonly`, `model: YIS321`, and `mode: readonly`, with `device`, `baud_rate`, and `rx_poll_wait_ms` under `connection`. YAML cannot enable an unbuilt driver, and the system does not silently fall back to Mock. Products explicitly select real-device configuration so a simulation launch does not open hardware unexpectedly.
+
+Grouping devices does not mean combining all parameters into one large file. Per-joint configuration, action trajectories, and policy-model parameters remain module-owned. Launch YAML orchestrates processes; `device.yaml` describes device instances and connections. Reference frames, mounting calibration, and sample times still require explicit definitions. Entering a model name or frame_id does not verify them.
