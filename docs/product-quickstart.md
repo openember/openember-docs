@@ -228,6 +228,8 @@ openember_add_proto_library(
 
 ## 下一步
 
+新版脚手架还生成 `products/<model>/release.json` 与 `release.launch.yaml`，顶层 CMake 已接入框架发布 target 导出。按实际交付内容调整声明、构建后，可用 `ember package` 生成无需源码树的运行包。安装、实例配置保留、systemd 与自启动流程见[离线发布与开机自启动](./runtime-release.md)。
+
 先完成无硬件启动、消息收发、退出和故障测试，再接入真实设备。产品需要的整机状态机、周期控制、安全保护、策略和部署由产品侧实现，框架的进程心跳不能替代设备就绪或控制许可。
 
 更多职责边界见主仓 [产品工程与型号方案](https://github.com/openember/openember/blob/main/docs/design/product-scaffold-and-variants.md) 和 [运行时监督与产品应用](https://github.com/openember/openember/blob/main/docs/architecture/runtime-supervision-and-product-app-design.md)。

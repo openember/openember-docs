@@ -161,6 +161,10 @@ sudo apt install protobuf-compiler libprotobuf-dev
 
 启用 `OPENEMBER_APP_TURTLE_DEMO` 时，可得到宿主机小乌龟仿真：`openember_turtle_sim` / `openember_turtle_teleop`（GUI 需 `libsdl2-dev`）。运行说明见 [Turtle Demo](./turtle-demo.md)。
 
+## 产品发布包
+
+编译产物不等于可独立安装的发布包。产品接入发布声明后，使用 `ember package` 收集明确的运行 targets、动态库、配置和资源；设备端通过包内 Shell 安装器部署并由 systemd 启动。打包不会自动编译、安装或启用自启动，`ember install` 仍只安装开发 CLI。完整流程见[离线发布与开机自启动](./runtime-release.md)。
+
 ## 常见问题
 
 - **Missing `build/.config`**：先运行 `./scripts/ember menuconfig`、`menuconfig.sh`，或使用 `OPENEMBER_KCONFIG_NONINTERACTIVE=1` 生成默认配置。  

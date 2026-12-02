@@ -155,6 +155,10 @@ After a successful build, executables are usually under **`build/bin/`**. The ex
 
 With `OPENEMBER_APP_TURTLE_DEMO` enabled you get the host turtlesim binaries `openember_turtle_sim` and `openember_turtle_teleop` (the GUI needs `libsdl2-dev`). How to run them is in [Turtle Demo](./turtle-demo.md).
 
+## Product release bundles
+
+Build output is not yet a standalone installable release. After adding a product release declaration, use `ember package` to collect explicit runtime targets, shared libraries, configuration, and assets. Devices deploy through the bundle's Shell installer and start through systemd. Packaging does not implicitly build, install, or enable boot startup; `ember install` still installs the development CLI. See [Offline releases and boot startup](./runtime-release.md).
+
 ## Troubleshooting
 
 - **Missing `build/.config`**: run `./scripts/ember menuconfig` or `menuconfig.sh` first, or generate the default config with `OPENEMBER_KCONFIG_NONINTERACTIVE=1`.

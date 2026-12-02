@@ -228,6 +228,8 @@ Rebuild after config changes. `ember defconfig --product host` resets that model
 
 ## Next steps
 
+The updated scaffold also generates `products/<model>/release.json` and `release.launch.yaml`, with release-target export already connected in the top-level CMake file. Adjust the declaration to match the actual deliverables, build, then use `ember package` to generate a runtime bundle independent of the source tree. See [Offline releases and boot startup](./runtime-release.md) for installation, retained device configuration, systemd, and boot startup.
+
 Finish no-hardware bring-up, messaging, exit, and fault tests before real devices. Whole-machine state machines, cyclic control, safety, policy, and deployment stay on the product side—framework process heartbeats do not replace device readiness or control authorization.
 
 More boundaries: upstream [product scaffold and variants](https://github.com/openember/openember/blob/main/docs/design/product-scaffold-and-variants.md) and [runtime supervision and product app](https://github.com/openember/openember/blob/main/docs/architecture/runtime-supervision-and-product-app-design.md).

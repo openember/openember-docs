@@ -6,6 +6,8 @@ sidebar_position: 5
 
 OpenEmber ships `scripts/ember`. The standalone **openember-cli** repository also provides `ember`. Capabilities depend on the version; prefer the copy bundled with the framework for product creation and model workflows. The framework root provides `scripts/kconfig/`. A standalone product reaches those scripts through the `openember/` dependency and does not need its own copy of the toolchain.
 
+The updated standalone CLI forwards workspace commands, including build, run, and `package`, unchanged to the selected core's `scripts/ember`. CLI installation, environment registration, and completion remain in `openember-cli`. Workspace discovery uses the current directory and its parents, `OPENEMBER_ROOT`, or the selected environment. Packaging is implemented once in the core's `tools/release/`; update both repositories to use `package`. A missing core entry point produces an explicit error.
+
 The full flow for creating, building, and extending a product is in [Create your first product](./product-quickstart.md).
 
 ## From the project root
@@ -33,9 +35,26 @@ These are the current entry points of the CLI bundled with OpenEmber. Use `./scr
 | `build --product <model> -j 4` | Build into `build/<model>/` |
 | `run --product <model> --dry-run` | Print the launch command without starting processes |
 | `run --product <model>` | Start the model configuration through launch_manager |
+| `package --product <model> --build-dir DIR --release VERSION --output DIR` | Package already built targets; does not implicitly build, install, or start software |
 | `defconfig --product <model>` | Reset the model working config and back up `.config.pre-defconfig` |
 
 `new` also accepts `--path DIR` and `--openember PATH`; `ember help` and `ember new --help` are authoritative. `--product` is a model name, not a product repository path. Rebuild after changing configuration. Later commands reuse the selected model when `--product` is omitted.
+
+## Offline releases: ember package
+
+From a product workspace, build the targets declared in `products/<model>/release.json` before packaging:
+
+```bash
+ember package --product P05W_C0_HW1D0 \
+  --build-dir build/aarch64/P05W_C0_HW1D0 \
+  --release 0.1.0-demo.1 --output dist \
+  --asset-root policy=/path/to/policy-models \
+  --asset-root onnxruntime=/path/to/onnxruntime
+```
+
+These asset roots are specific to the P05W declaration. Other products provide their own declared roots. The first version packages on a Linux host matching the target architecture. Use `--keep-symbols` to retain symbols. The packaging host needs Python 3 and ELF tools; the device needs neither the development CLI nor Python. Check `ember package --help`; older standalone CLIs may not forward the command.
+
+`ember install` still links the development CLI onto PATH. Device applications use the bundle's `install.sh` / `activate.sh`. See [Offline releases and boot startup](./runtime-release.md) for installation, service management, version directories, and rollback. After updating the CLI, refresh completion in an existing Bash session with `source <(ember completion bash)`.
 
 ## Saving configuration: menu Save, savedefconfig, and defconfig
 
@@ -121,6 +140,7 @@ Registration data defaults to `~/.openember/ember/`.
 | `build [build_dir] [-j N]` | Completes configuration when needed, then builds; also accepts `--jobs N` |
 | `all [build_dir] [-j N]` | menuconfig + update + build; also accepts `--jobs N` |
 | `clean [build_dir]` | Remove the build directory |
+| `package --product MODEL --build-dir DIR --release VERSION --output DIR` | Bundle declared runtime targets, dependencies, and assets with SHA-256 checksums |
 | `completion bash` | Print the Bash completion script |
 | `install` / `uninstall` | Link `ember` onto `PATH` (default `~/.local/bin`) |
 

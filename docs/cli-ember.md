@@ -6,6 +6,8 @@ sidebar_position: 5
 
 OpenEmber 内置 `scripts/ember`，独立 **openember-cli** 仓库也提供 `ember`。两者的功能取决于版本；产品创建和型号工作流优先使用框架内置版本。框架根目录提供 `scripts/kconfig/`，独立产品则通过 `openember/` 依赖访问这些脚本，不需要复制工具链。
 
+新版独立 CLI 将构建、运行和 `package` 等工程命令原样转发给所选工程的核心 `scripts/ember`；安装 CLI、环境注册和补全由 `openember-cli` 管理。工程可通过当前目录及父目录、`OPENEMBER_ROOT` 或已选环境定位。打包实现统一在核心 `tools/release/`，独立 CLI 不复制实现；使用 `package` 须同时更新核心和独立 CLI，缺少核心入口时会明确报错。
+
 创建、构建和扩展产品的完整步骤见 [创建你的第一个产品](./product-quickstart.md)。
 
 ## 在工程根目录使用
@@ -33,9 +35,26 @@ OpenEmber 与 EmberLite 均提供 `scripts/ember` 脚本，具体选项取决于
 | `build --product <model> -j 4` | 构建到 `build/<architecture>/<model>/` |
 | `run --product <model> --dry-run` | 展示 launch 启动命令，不启动进程 |
 | `run --product <model>` | 通过 launch_manager 启动型号配置 |
+| `package --product <model> --build-dir DIR --release VERSION --output DIR` | 从已构建目标生成离线发布包，不隐式构建、安装或启动 |
 | `defconfig --product <model>` | 重置型号工作配置，备份 `.config.pre-defconfig` |
 
 `new` 还支持 `--path DIR`、`--openember PATH`；以 `ember help` 和 `ember new --help` 为准。`--product` 是型号名称，不是产品仓路径。修改配置后需要重新构建；后续省略 `--product` 时会复用已选型号。
+
+## 离线发布：ember package
+
+在产品工程中，先构建 `products/<model>/release.json` 声明的目标，再打包：
+
+```bash
+ember package --product P05W_C0_HW1D0 \
+  --build-dir build/aarch64/P05W_C0_HW1D0 \
+  --release 0.1.0-demo.1 --output dist \
+  --asset-root policy=/path/to/policy-models \
+  --asset-root onnxruntime=/path/to/onnxruntime
+```
+
+上例的两个资源根来自 P05W 产品声明；其他产品按自己的声明提供。首版在与目标同架构的 Linux 主机打包，支持 `--keep-symbols` 保留符号；构建机需要 Python 3 和 ELF 工具，设备运行无需开发 CLI 或 Python。用 `ember package --help` 核实当前入口，旧版独立 CLI 可能未转发该命令。
+
+`ember install` 仍表示把开发 CLI 链接到 PATH。设备应用使用包内 `install.sh` / `activate.sh`。安装、自启动、版本目录和回滚流程见[离线发布与开机自启动](./runtime-release.md)。更新 CLI 后，已打开的 Bash 可执行 `source <(ember completion bash)` 刷新补全。
 
 ## 保存配置：菜单 Save、savedefconfig 与 defconfig
 
@@ -129,6 +148,7 @@ ember list
 | `build [build_dir] [-j N]` | 必要时补齐配置后完整编译；支持 `--jobs N` |
 | `all [build_dir] [-j N]` | menuconfig + update + build；支持 `--jobs N` |
 | `clean [build_dir]` | 删除构建目录 |
+| `package --product MODEL --build-dir DIR --release VERSION --output DIR` | 收集声明的运行目标、依赖和资源，生成离线包及 SHA-256 |
 | `completion bash` | 输出 Bash 补全脚本 |
 | `install` / `uninstall` | 将 `ember` 链到 PATH（默认 `~/.local/bin`） |
 
