@@ -4,7 +4,7 @@ sidebar_position: 5.5
 
 # 离线发布与开机自启动
 
-OpenEmber 提供通用的离线打包、版本化安装、人工回滚和 systemd 服务能力。产品工程声明运行程序、资源、launch、安装路径和硬件准备要求。首版已在 Ubuntu 22.04 / ARM64 的 P05W 上安装运行；冷启动和断开开发机 NFS 的完整验收仍待完成。
+OpenEmber 提供通用的离线打包、版本化安装、人工回滚和 systemd 服务能力。产品工程声明运行程序、资源、launch、安装路径和硬件准备要求。本文使用四足产品作为示例；目标系统兼容性、冷启动及脱离开发环境运行需要各产品独立验收。
 
 ## 框架与产品分工
 
@@ -123,10 +123,10 @@ systemd 监督整套服务，`launch_manager` 管理节点依赖、就绪与停�
 
 ## 预检与人工回滚
 
-以下只读检查不创建节点、router、PID 或启动记录，不访问硬件，也不证明可以运动：
+以下命令中的 `<runtime-user>` 替换为安装时配置的非 root 运行账号。只读检查不创建节点、router、PID 或启动记录，不访问硬件，也不证明可以运动：
 
 ```bash
-sudo -u latent /data/quadruped/current/openember-runtime.sh \
+sudo -u <runtime-user> /data/quadruped/current/openember-runtime.sh \
   --root /data/quadruped --check
 ```
 
@@ -134,10 +134,10 @@ sudo -u latent /data/quadruped/current/openember-runtime.sh \
 
 ```bash
 sudo ./install.sh --root /data/quadruped activate <previous-release-id>
-sudo -u latent /data/quadruped/current/openember-runtime.sh --root /data/quadruped --check
+sudo -u <runtime-user> /data/quadruped/current/openember-runtime.sh --root /data/quadruped --check
 sudo systemctl start openember-quadruped.service
 ```
 
 回滚不恢复设备配置或日志；不能假设旧程序一定兼容升级后的实例数据。首版不包含 OTA、自动健康回滚、自动标定迁移、系统镜像或固件升级。SHA-256 校验用于完整性检查，不是发布签名。
 
-发布声明的完整格式及工具限制见核心 [tools/release/README.md](https://github.com/openember/openember/blob/main/tools/release/README.md)；P05W 实例准备和验收记录见产品 [release-and-autostart.md](https://github.com/openember/openember-quadruped/blob/main/docs/release-and-autostart.md)。
+发布声明的完整格式及工具限制见核心 [tools/release/README.md](https://github.com/openember/openember/blob/main/tools/release/README.md)；四足产品的实例准备说明见产品 [release-and-autostart.md](https://github.com/openember/openember-quadruped/blob/main/docs/release-and-autostart.md)。

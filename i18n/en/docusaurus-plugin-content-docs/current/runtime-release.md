@@ -4,7 +4,7 @@ sidebar_position: 5.5
 
 # Offline releases and boot startup
 
-OpenEmber provides reusable offline packaging, versioned installation, manual rollback, and systemd integration. Products declare their executables, assets, launch configuration, installation paths, and hardware prerequisites. The first version has been installed and run on Ubuntu 22.04 / ARM64 with P05W; complete cold-boot and disconnected-NFS acceptance remain pending.
+OpenEmber provides reusable offline packaging, versioned installation, manual rollback, and systemd integration. Products declare their executables, assets, launch configuration, installation paths, and hardware prerequisites. This guide uses the quadruped product as an example. Each product must verify target-system compatibility, cold boot, and operation without its development environment.
 
 ## Framework and product responsibilities
 
@@ -123,10 +123,10 @@ Boot and service restarts restore software services without restoring motion aut
 
 ## Preflight and manual rollback
 
-This read-only check creates no nodes, router, PID file, or run record, and does not access hardware or prove that motion is permitted:
+Replace `<runtime-user>` below with the non-root runtime account configured during installation. This read-only check creates no nodes, router, PID file, or run record, and does not access hardware or prove that motion is permitted:
 
 ```bash
-sudo -u latent /data/quadruped/current/openember-runtime.sh \
+sudo -u <runtime-user> /data/quadruped/current/openember-runtime.sh \
   --root /data/quadruped --check
 ```
 
@@ -134,10 +134,10 @@ For manual rollback, first stop normally according to the product procedure. Fro
 
 ```bash
 sudo ./install.sh --root /data/quadruped activate <previous-release-id>
-sudo -u latent /data/quadruped/current/openember-runtime.sh --root /data/quadruped --check
+sudo -u <runtime-user> /data/quadruped/current/openember-runtime.sh --root /data/quadruped --check
 sudo systemctl start openember-quadruped.service
 ```
 
 Rollback does not restore configuration or logs; an old executable may not support newer instance data. The first version excludes OTA, automatic health rollback, automatic calibration migration, OS images, and firmware upgrades. SHA-256 verifies integrity, not a release signature.
 
-For the full declaration format and tool limits, see the core's [tools/release/README.md](https://github.com/openember/openember/blob/main/tools/release/README.md). P05W preparation and acceptance records are in the product's [release-and-autostart.md](https://github.com/openember/openember-quadruped/blob/main/docs/release-and-autostart.md).
+For the full declaration format and tool limits, see the core's [tools/release/README.md](https://github.com/openember/openember/blob/main/tools/release/README.md). Quadruped instance preparation is described in the product's [release-and-autostart.md](https://github.com/openember/openember-quadruped/blob/main/docs/release-and-autostart.md).
