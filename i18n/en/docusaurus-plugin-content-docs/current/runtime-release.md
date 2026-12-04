@@ -90,9 +90,36 @@ This combined entry point installs the bundle, prepares product instance files, 
 
 `./install.sh install` only installs a release. Its `Not activated` output means selection and startup have not occurred; installation succeeded. Running `install.sh` without a subcommand prints a usage error. Use `activate.sh` for the combined flow. Packaging sets executable permissions on device scripts.
 
+| Operation | Release selection and startup |
+| --- | --- |
+| `sudo ./install.sh install` | Install a candidate without changing `current` or starting services |
+| `sudo ./install.sh activate <release-id>` | Select an installed release without starting it |
+| `sudo ./activate.sh` | Install, prepare instance files, register the service, preflight, and select this bundle; do not start by default |
+| `sudo systemctl start openember-quadruped.service` | Start the release selected by `current`; do not select the newest bundle or replace an already running process |
+| `sudo systemctl enable openember-quadruped.service` | Enable boot startup without selecting a release or starting now |
+
 Installation, activation, and service-configuration changes require the runtime lock and are rejected while software is running. Before upgrading, follow the product's sit/support, disable, and normal-stop procedure. Hardware preparation remains a product responsibility. Failure does not select the candidate, but may leave the candidate directory, imported files, or a unit for inspection. The first version does not offer full transactional rollback.
 
 The installer prints enumeration, content verification, and copy progress. Running directly from NFS still depends on that mount. A network failure may block file operations on a hard NFS mount; progress messages do not fix network or kernel problems.
+
+## Switching installed releases
+
+Follow the product's sit/support, disable, and normal-stop procedure first. For a systemd instance, run `sudo systemctl stop openember-quadruped.service` and wait for shutdown to finish. Stop an independent tmux/development instance normally in its original terminal; stopping systemd does not stop those instances.
+
+This example assumes `0.1.0-demo.2` is installed. Otherwise, first run `sudo ./install.sh install` from that bundle's extracted directory. Replace the bundle name, release identifier, and `<runtime-user>` with the intended release and configured non-root runtime account. Execute each step separately and stop if it fails:
+
+```bash
+cd /data/packages/quadruped-P05W_C0_HW1D0-0.1.0-demo.2-aarch64
+sudo -u <runtime-user> /data/quadruped/releases/0.1.0-demo.2/openember-runtime.sh --root /data/quadruped --check
+sudo ./install.sh --root /data/quadruped activate 0.1.0-demo.2
+readlink -f /data/quadruped/current
+sudo systemctl start openember-quadruped.service
+systemctl status openember-quadruped.service --no-pager
+```
+
+`current` must point to the intended release. You can also use systemd's `MainPID` to check the running process's actual executable path. If the product Web UI reports a release identifier, it must match the intended release. Installing without activation leaves start using the old release; refreshing a browser cannot update an old backend.
+
+Existing boot-enable settings are retained, and the next boot uses the newly selected release. If service declarations or instance preparation have changed, rerun `sudo ./activate.sh` while stopped, then start explicitly. Rollback follows the same stop, preflight, activate, and start sequence; verify that the older program supports the retained instance data.
 
 ## Starting and enabling boot startup
 

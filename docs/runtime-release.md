@@ -90,9 +90,36 @@ sudo ./activate.sh
 
 `./install.sh install` 仅安装版本，输出 `Not activated` 表示尚未选择版本和启动程序，不是失败。无参数执行 `install.sh` 会提示需要子命令；希望组合处理时使用 `activate.sh`。脚本权限由打包器设置，无需自行 chmod。
 
+| 操作 | 版本选择与启动行为 |
+| --- | --- |
+| `sudo ./install.sh install` | 安装候选，不改变 `current`，不启动 |
+| `sudo ./install.sh activate <release-id>` | 选择已安装版本，不启动 |
+| `sudo ./activate.sh` | 安装、准备实例、注册服务、预检并选择本包，默认不启动 |
+| `sudo systemctl start openember-quadruped.service` | 启动 `current` 指向的版本，不自动选择最新包；已运行时不替换进程 |
+| `sudo systemctl enable openember-quadruped.service` | 设置开机启用，不切换版本，也不立即启动 |
+
 安装、激活和服务配置修改持有运行锁，程序仍运行时会被拒绝。升级前先按产品流程坐下或承托、失能并正常停止旧软件；框架不代替产品完成硬件准备。失败时不切换到候选版本，但可能保留候选目录、导入文件或 unit，首版不提供完整事务回滚。
 
 安装器显示枚举、文件校验和复制进度。直接从 NFS 执行仍依赖该挂载；网络中断时 hard NFS 的文件操作可能等待，进度提示无法修复网络或内核问题。
+
+## 切换已安装版本
+
+先按产品流程落地或承托、失能并正常停止旧实例。systemd 实例用 `sudo systemctl stop openember-quadruped.service`，等待停止完成；独立 tmux/开发目录实例应在原终端正常停止，仅停止 systemd 不会结束这些实例。
+
+下例假设 `0.1.0-demo.2` 已安装；若尚未安装，先在该包的解压目录执行 `sudo ./install.sh install`。将包名、发布编号及 `<runtime-user>` 替换为目标版本和安装时配置的非 root 运行账号，然后逐步执行，遇到错误时停止后续步骤：
+
+```bash
+cd /data/packages/quadruped-P05W_C0_HW1D0-0.1.0-demo.2-aarch64
+sudo -u <runtime-user> /data/quadruped/releases/0.1.0-demo.2/openember-runtime.sh --root /data/quadruped --check
+sudo ./install.sh --root /data/quadruped activate 0.1.0-demo.2
+readlink -f /data/quadruped/current
+sudo systemctl start openember-quadruped.service
+systemctl status openember-quadruped.service --no-pager
+```
+
+`current` 应指向目标 release。还可通过 systemd 的 `MainPID` 核对运行进程的实际可执行文件路径；若产品 Web 提供发布版本，应与目标编号一致。只安装而未激活时，start 仍会启动旧版本，刷新浏览器不能更新旧后端。
+
+已启用的自启动设置保持不变，下次开机使用新选择的版本。若服务声明或实例准备步骤发生变化，停机后用 `sudo ./activate.sh` 重新准备，再显式启动。切回旧版本使用相同的停止、预检、activate、start 流程；确认旧程序兼容保留的实例数据。
 
 ## 启动与开机启用
 
