@@ -31,7 +31,8 @@ sidebar_position: 5
 | [`actuator/v1` · `v2`](./msgs/actuator.md) | 关节命令 / 状态；v2 租约与控制 | v2 有独立控制契约 |
 | [`motion/v1`](./msgs/motion.md) | 高层速度、模式、动作与租约 | 与关节 HI 分离 |
 | [`power/v1`](./msgs/power.md) | 电池 / 电源观测与类型化控制 | 有效性与回执契约 |
-| [`geometry/v1`](./msgs/geometry.md) | `Pose2D`、`Twist2D` | 见 [Turtle Demo](./turtle-demo.md) |
+| [`geometry/v1`](./msgs/geometry.md) | 二维/三维几何、协方差、单条坐标变换 | 保留二维演示类型 |
+| [`navigation/v1`](./msgs/navigation.md) | `Odometry` 里程计估计 | 消息契约，尚无估计器/坐标树运行时 |
 | [`host/v1`](./msgs/host.md) | `HostResourceSnapshot` | `/host/resources` |
 | [`alerts/v1`](./msgs/alerts.md) | 结构化告警事件与状态 | 见 [告警组件](./alerts.md) |
 | [`system/v1`](./msgs/system.md) | 整机 `SystemState` 观测 | 见 [整机状态](./launch-and-system-state.md) |

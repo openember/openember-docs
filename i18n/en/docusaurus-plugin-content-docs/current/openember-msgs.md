@@ -31,7 +31,8 @@ Core principles:
 | [`actuator/v1` · `v2`](./msgs/actuator.md) | Joint command / state; v2 lease and control | v2 has a dedicated control contract |
 | [`motion/v1`](./msgs/motion.md) | High-level velocity, modes, actions, and lease | Separate from joint HI |
 | [`power/v1`](./msgs/power.md) | Battery / power observation and typed control | Validity and receipt contract |
-| [`geometry/v1`](./msgs/geometry.md) | `Pose2D`, `Twist2D` | See [Turtle Demo](./turtle-demo.md) |
+| [`geometry/v1`](./msgs/geometry.md) | 2D/3D geometry, covariance, individual transforms | Existing 2D demo types retained |
+| [`navigation/v1`](./msgs/navigation.md) | `Odometry` estimates | Message contract; no estimator or transform-tree runtime yet |
 | [`host/v1`](./msgs/host.md) | `HostResourceSnapshot` | `/host/resources` |
 | [`alerts/v1`](./msgs/alerts.md) | Structured alert events and state | See [Alerts](./alerts.md) |
 | [`system/v1`](./msgs/system.md) | Whole-robot `SystemState` observation | See [system state](./launch-and-system-state.md) |
