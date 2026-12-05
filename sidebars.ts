@@ -56,6 +56,7 @@ const sidebars: SidebarsConfig = {
       items: [
         'openember-logging',
         'openember-thread-pool',
+        'database',
         'openember-algorithm',
         'detection-and-response',
         'alerts',
